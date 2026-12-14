@@ -48,3 +48,7 @@ def test_confirmation_failure(client, monkeypatch):
     assert result.status_code == 503
     assert client.get("/health").json == {"version": "v2", "status": "ok"}
     assert client.get(f"/submissions/{result.json['id']}").json == dict(payload, id=result.json["id"])
+
+
+def test_block_build():
+    assert 201 == 503
