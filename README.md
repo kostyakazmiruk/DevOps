@@ -1,4 +1,78 @@
-# Notes
+# Подання робіт
+
+Flask і PostgreSQL. [Результати релізу](REPORT.md) · [Вихідні дані](evidence)
+
+## Запуск
+
+Docker Compose v2, Python 3.12, GitHub CLI. Образи з CI зібрані для Linux ARM64.
+На x86 потрібна емуляція ARM64. Для завантаження з GitHub Releases потрібен вхід через gh auth login.
+
+~~~sh
+cp -n .env.example .env
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+DB_PORT=15483 docker compose -p sr7test up -d --wait db
+DB_PORT=15483 python cli.py test
+./fetch.sh
+./deploy.sh staging
+./deploy.sh prod
+python load.py
+python verify.py
+python cli.py logs results/server.jsonl
+python cli.py logs missing.jsonl
+~~~
+
+Остання команда демонструє [помилку відсутнього файлу](evidence/missing.txt).
+Тести створюють випадкову схему на кожен тест і видаляють її після перевірки.
+Для перевірки тайм-ауту виконайте python cli.py test --timeout 0 (код 124).
+
+Скрипт fetch.sh звіряє SHA-256 архівів, ID образів і коміти тегів v1.0.0 та v2.0.0.
+Скрипт deploy.sh звіряє ID запущених контейнерів. Staging (8181/8182) має власний том PostgreSQL,
+Testinfra перевіряє файл PG_VERSION, smoke.py створює та читає подання на обох версіях.
+На робочому стенді (8081/8082) обидві версії використовують одну БД.
+Значення POSTGRES_DB, POSTGRES_USER та POSTGRES_PASSWORD беруться з [.env.example](.env.example)
+через локальну копію .env. Для наявної БД з №6 виконайте sh init_db.sh перед першим POST.
+
+~~~sh
+curl -i http://127.0.0.1:8181/submissions -H 'Content-Type: application/json' \
+  -d '{"group_code":"SE-01","submission_key":"demo-001"}'
+curl http://127.0.0.1:8181/submissions/1
+~~~
+
+Для GET підставте id з POST. Новий ключ дає 201, повтор з тією ж групою дає 200 і попередній id.
+Інша група для зайнятого ключа, неправильний формат групи або порожній ключ дають 400.
+
+## Відкат
+
+Рішення ухвалює відповідальний за реліз. Підвищувати частку v2 можна лише після 20 спроб,
+якщо помилок не більше 5% і p95 ≤ 250 мс. SLO серії становить 99% (198 із 200).
+load.py спочатку надсилає 200 POST на v1. Команда ./deploy.sh canary вмикає FAIL_CONFIRMATION=1
+тільки для робочої v2. Кожен десятий із наступних 200 POST іде на v2.
+Рішення зберігається в results/decision.json. Скрипт завжди завершує експеримент відкатом.
+
+Для ручного відновлення спрямуйте всі запити клієнта на 8081 і виконайте ./deploy.sh rollback.
+Команда зупиняє v2, залишає PostgreSQL і перевіряє готовність v1. Після відкату скрипт
+повторює серію на v1, читає запис за id і перевіряє повтор POST за ключем.
+Для нового прогону перемістіть results у вільний каталог, виконайте ./deploy.sh prod і python load.py.
+Лічильники Prometheus накопичуються від старту контейнера. Для чистого повтору перед prod
+виконайте docker compose -p sr7prod -f compose.release.yml down без -v.
+[Prometheus](http://localhost:9090) збирає дані щосекунди. Запит PromQL:
+
+~~~promql
+sum by (version,status) (submission_requests_total)
+~~~
+
+## Перевірка збірки
+
+У [конвеєрі](.github/workflows/release.yml) крок Test викликає cli.py.
+Код завершення pytest повертається через sys.exit. При коді 1 GitHub Actions пропускає
+Build and archive та upload-artifact. Це видно у [списку кроків](evidence/ci.jsonl).
+ШІ допоміг написати API, тести, конфігурацію CI, сценарій вимірювання й опис.
+Результат перевірено через pytest, Testinfra, реальні HTTP-запити, журнали CI,
+Prometheus та повторне читання даних після збою.
+
+## Нотатки з роботи №6
 
 Flask API для створення та перегляду нотаток. Дані зберігаються в PostgreSQL 16.
 
@@ -25,13 +99,13 @@ curl -i http://localhost:8000/health
 успішний, навіть коли таблиця порожня, сервіс повертає HTTP 200.
 
 ```json
-{"status":"ok","version":"v1"}
+{"status":"ok","version":"v2"}
 ```
 
 Якщо PostgreSQL недоступний або таблиці немає, сервіс повертає HTTP 503.
 
 ```json
-{"error":"Database unavailable","version":"v1"}
+{"error":"Database unavailable","version":"v2"}
 ```
 
 Версію визначає константа `VERSION` в `app.py`. Після зміни коду

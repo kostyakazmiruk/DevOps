@@ -1,0 +1,5 @@
+{
+  "p95_ms": 250,
+  "max_errors_pct": 5,
+  "min_requests": 20
+}

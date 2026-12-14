@@ -1,0 +1,6 @@
+sr7stage v1 sha256:0350677adfb34a0dde7693f6c8b2da14114a806e13e3c13b614b986f4dfd8a39
+sr7stage v2 sha256:78ee75d4cbcad5c4ea0e75e1e114e2ead1378927699673bcaa98f3ea6454d23e
+.                                                                        [100%]
+1 passed in 0.26s
+v1 201 1
+v2 201 2

@@ -1,0 +1,44 @@
+x-app: &app
+  pull_policy: never
+  depends_on:
+    db:
+      condition: service_healthy
+  environment: &connection
+    POSTGRES_USER: ${POSTGRES_USER:?}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    POSTGRES_DB: ${POSTGRES_DB:?}
+    DB_HOST: db
+    DB_PORT: 5432
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+    interval: 2s
+    retries: 15
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: *connection
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      retries: 20
+  v1:
+    <<: *app
+    image: submissions:v1
+    ports: ["127.0.0.1:${PORT1:-8081}:8000"]
+  v2:
+    <<: *app
+    image: submissions:v2
+    environment:
+      <<: *connection
+      FAIL_CONFIRMATION: ${FAULT:-0}
+    ports: ["127.0.0.1:${PORT2:-8082}:8000"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:${PROM_PORT:-9090}:9090"]
+volumes:
+  data:
