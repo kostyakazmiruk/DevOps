@@ -2,7 +2,7 @@ name: release
 on:
   push:
     tags: ['v1', 'v2']
-    branches: ['ENG-*-failed-test']
+    branches: ['ENG-*-failed-test', 'ENG-*-release-v*']
 permissions:
   contents: read
 jobs:
@@ -39,7 +39,7 @@ jobs:
           sha256sum $version.tar.gz | tee $version.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: submissions-${{ github.ref_name }}
+          name: submissions-${{ github.sha }}
           path: |
             *.tar.gz
             *.sha256
