@@ -40,3 +40,11 @@ def test_retry(client):
     assert retry.status_code == 200 and retry.json == first.json
     with app.connect_db() as db:
         assert len(db.execute("SELECT id FROM submissions").fetchall()) == 1
+
+
+def test_confirmation_failure(client, monkeypatch):
+    monkeypatch.setenv("FAIL_CONFIRMATION", "1")
+    result = client.post("/submissions", json=payload)
+    assert result.status_code == 503
+    assert client.get("/health").json == {"version": "v2", "status": "ok"}
+    assert client.get(f"/submissions/{result.json['id']}").json == dict(payload, id=result.json["id"])

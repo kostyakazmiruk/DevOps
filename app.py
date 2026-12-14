@@ -13,7 +13,7 @@ from psycopg.rows import dict_row
 
 load_dotenv()
 
-VERSION = "v1"
+VERSION = "v2"
 
 app = Flask(__name__)
 
@@ -99,6 +99,12 @@ def read_submission(number):
     return jsonify(row) if row else (jsonify(error="Not found"), 404)
 
 
+def confirm(number):
+    if os.getenv("FAIL_CONFIRMATION") == "1":
+        raise ConnectionError("Confirmation unavailable")
+    event("confirmed", "sent", submission_id=number)
+
+
 @app.post("/submissions")
 def submit():
     g.request_id = uuid4().hex
@@ -124,6 +130,11 @@ def submit():
             return jsonify(existing), 200
 
     event("saved", "committed", submission_id=row["id"])
+    try:
+        confirm(row["id"])
+    except ConnectionError:
+        event("confirmation_failed", 503, submission_id=row["id"])
+        return jsonify(error="Confirmation unavailable", id=row["id"]), 503
     return jsonify(row), 201
 
 
