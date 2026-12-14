@@ -1,3 +1,9 @@
+import json
+import re
+from datetime import datetime, timezone
+from uuid import uuid4
+from flask import g, Response
+from prometheus_client import Counter, generate_latest, CONTENT_TYPE_LATEST
 import os
 
 import psycopg
@@ -62,6 +68,63 @@ def health():
 def database_error(error):
     app.logger.error("Database request failed: %s", error)
     return jsonify(error="Database unavailable", version=VERSION), 503
+
+
+requests_total = Counter("submission_requests", "Submission attempts", ["version", "status"])
+
+
+def event(name, status, **fields):
+    print(json.dumps(dict(time=datetime.now(timezone.utc).isoformat(), version=VERSION,
+                          request_id=g.request_id, event=name, status=status, **fields)), flush=True)
+
+
+@app.after_request
+def record(response):
+    if hasattr(g, "request_id"):
+        response.headers["X-Request-ID"] = g.request_id
+        requests_total.labels(VERSION, str(response.status_code)).inc()
+        event("completed", response.status_code)
+    return response
+
+
+@app.get("/metrics")
+def metrics():
+    return Response(generate_latest(), content_type=CONTENT_TYPE_LATEST)
+
+
+@app.get("/submissions/<int:number>")
+def read_submission(number):
+    with connect_db() as conn:
+        row = conn.execute("SELECT * FROM submissions WHERE id=%s", (number,)).fetchone()
+    return jsonify(row) if row else (jsonify(error="Not found"), 404)
+
+
+@app.post("/submissions")
+def submit():
+    g.request_id = uuid4().hex
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Expected JSON object"), 400
+    group, key = data.get("group_code"), data.get("submission_key")
+    if not isinstance(group, str) or not re.fullmatch(r"SE-[0-9]{2}", group):
+        return jsonify(error="Invalid group"), 400
+    if not isinstance(key, str) or not key.strip() or len(key) > 128 or "\x00" in key:
+        return jsonify(error="Invalid key"), 400
+
+    with connect_db() as conn:
+        row = conn.execute(
+            "INSERT INTO submissions(group_code, submission_key) VALUES (%s,%s) "
+            "ON CONFLICT (submission_key) DO NOTHING RETURNING *", (group, key)
+        ).fetchone()
+        if not row:
+            existing = conn.execute("SELECT * FROM submissions WHERE submission_key=%s",
+                                    (key,)).fetchone()
+            if existing["group_code"] != group:
+                return jsonify(error="Key already used"), 400
+            return jsonify(existing), 200
+
+    event("saved", "committed", submission_id=row["id"])
+    return jsonify(row), 201
 
 
 if __name__ == "__main__":

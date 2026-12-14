@@ -1,0 +1,46 @@
+name: release
+on:
+  push:
+    tags: ['v1', 'v2']
+    branches: ['ENG-*-failed-test']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04-arm
+    env:
+      POSTGRES_DB: ci
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci_only
+      DB_PORT: 5432
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci_only
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -U ci" --health-interval=2s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - name: Test
+        run: python cli.py test
+      - name: Build and archive
+        run: |
+          version=$(python -c 'from app import VERSION; print(VERSION)')
+          docker build --label org.opencontainers.image.revision="$GITHUB_SHA" -t submissions:$version .
+          docker image inspect submissions:$version --format '{{.Id}}' | tee $version.id
+          docker save submissions:$version | gzip > $version.tar.gz
+          sha256sum $version.tar.gz | tee $version.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: submissions-${{ github.ref_name }}
+          path: |
+            *.tar.gz
+            *.sha256
+            *.id
