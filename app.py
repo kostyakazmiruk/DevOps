@@ -7,6 +7,8 @@ from psycopg.rows import dict_row
 
 load_dotenv()
 
+VERSION = "v1"
+
 app = Flask(__name__)
 
 
@@ -53,13 +55,13 @@ def add_note():
 def health():
     with connect_db() as conn:
         conn.execute("SELECT 1 FROM notes LIMIT 1")
-    return jsonify(status="ok")
+    return jsonify(status="ok", version=VERSION)
 
 
 @app.errorhandler(psycopg.Error)
 def database_error(error):
     app.logger.error("Database request failed: %s", error)
-    return jsonify(error="Database unavailable"), 503
+    return jsonify(error="Database unavailable", version=VERSION), 503
 
 
 if __name__ == "__main__":
