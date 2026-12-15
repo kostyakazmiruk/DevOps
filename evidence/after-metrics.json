@@ -1,0 +1,15 @@
+[
+  {
+    "metric": {
+      "__name__": "submission_requests_total",
+      "instance": "v1:8000",
+      "job": "submissions",
+      "status": "201",
+      "version": "v1"
+    },
+    "value": [
+      1797258374.013,
+      "580"
+    ]
+  }
+]

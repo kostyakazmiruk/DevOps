@@ -1,0 +1,65 @@
+{
+  "before-v1": {
+    "n": 200,
+    "server_errors": 0,
+    "missing": 0,
+    "error_pct": 0.0,
+    "p95": 9.665708,
+    "p99": 13.470166,
+    "sli": 100.0
+  },
+  "before-all": {
+    "n": 200,
+    "server_errors": 0,
+    "missing": 0,
+    "error_pct": 0.0,
+    "p95": 9.665708,
+    "p99": 13.470166,
+    "sli": 100.0
+  },
+  "canary-v1": {
+    "n": 180,
+    "server_errors": 0,
+    "missing": 0,
+    "error_pct": 0.0,
+    "p95": 9.419667,
+    "p99": 12.657541,
+    "sli": 100.0
+  },
+  "canary-v2": {
+    "n": 20,
+    "server_errors": 20,
+    "missing": 0,
+    "error_pct": 100.0,
+    "p95": 8.925417,
+    "p99": 9.183875,
+    "sli": 0.0
+  },
+  "canary-all": {
+    "n": 200,
+    "server_errors": 20,
+    "missing": 0,
+    "error_pct": 10.0,
+    "p95": 9.406,
+    "p99": 11.753,
+    "sli": 90.0
+  },
+  "after-v1": {
+    "n": 200,
+    "server_errors": 0,
+    "missing": 0,
+    "error_pct": 0.0,
+    "p95": 9.182958,
+    "p99": 11.771625,
+    "sli": 100.0
+  },
+  "after-all": {
+    "n": 200,
+    "server_errors": 0,
+    "missing": 0,
+    "error_pct": 0.0,
+    "p95": 9.182958,
+    "p99": 11.771625,
+    "sli": 100.0
+  }
+}

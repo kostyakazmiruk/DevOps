@@ -16,3 +16,9 @@ WHERE NOT EXISTS (
 );
 
 COMMIT;
+
+CREATE TABLE IF NOT EXISTS submissions (
+    id SERIAL PRIMARY KEY,
+    group_code TEXT NOT NULL CHECK (group_code ~ '^SE-[0-9]{2}$'),
+    submission_key TEXT NOT NULL UNIQUE
+);
